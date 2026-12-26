@@ -48,14 +48,12 @@ function slug(value: string): string {
     .replace(/[^a-z0-9\u4e00-\u9fff]+/gu, '');
 }
 
-function matchModelName(target: string, models: string[]): string | undefined {
-  const cleaned = compact(target).replace(/(?:这个|那个|个)?模型$/u, '').trim();
-  if (!cleaned) return undefined;
-
-  const direct = models.find((model) => compact(model) === cleaned);
-  if (direct) return direct;
-
-  const indexMap: Record<string, number> = {
+function parseSpokenIndex(token: string): number | undefined {
+  if (/^\d{1,2}$/u.test(token)) {
+    const parsed = Number.parseInt(token, 10);
+    return parsed >= 1 && parsed <= 20 ? parsed : undefined;
+  }
+  const digitMap: Record<string, number> = {
     一: 1,
     二: 2,
     两: 2,
@@ -68,9 +66,25 @@ function matchModelName(target: string, models: string[]): string | undefined {
     九: 9,
     十: 10,
   };
-  const indexText = cleaned.match(/^第?([一二两三四五六七八九十]|\d{1,2})(?:个|号)?$/u);
+  if (digitMap[token] !== undefined) return digitMap[token];
+  if (token === '二十') return 20;
+  if (token.startsWith('十') && token.length === 2) {
+    const ones = digitMap[token[1]];
+    if (ones !== undefined && ones <= 9) return 10 + ones;
+  }
+  return undefined;
+}
+
+function matchModelName(target: string, models: string[]): string | undefined {
+  const cleaned = compact(target).replace(/(?:这个|那个|个)?模型$/u, '').trim();
+  if (!cleaned) return undefined;
+
+  const direct = models.find((model) => compact(model) === cleaned);
+  if (direct) return direct;
+
+  const indexText = cleaned.match(/^第?(二十|十[一二两三四五六七八九]|[一二两三四五六七八九十]|\d{1,2})(?:个|号)?$/u);
   if (indexText) {
-    const index = Number.parseInt(indexText[1], 10) || indexMap[indexText[1]];
+    const index = parseSpokenIndex(indexText[1]);
     if (index && index <= models.length) return models[index - 1];
     return undefined;
   }
@@ -92,7 +106,9 @@ function matchModelName(target: string, models: string[]): string | undefined {
     return undefined;
   }
   return undefined;
-}function matchThinkingLevel(value: string): ThinkingLevel | undefined {
+}
+
+function matchThinkingLevel(value: string): ThinkingLevel | undefined {
   const level = compact(value);
   if (!level) return undefined;
   if (/(?:默认|无|关闭|关掉|禁用|取消)/u.test(level)) return 'default';
@@ -140,6 +156,14 @@ export function handleVoiceCommand(
       handled: true,
       reply: '可选思考等级：默认、最低、低、中、高',
       log: '已播报思考等级',
+    };
+  }
+
+  if (/^(?:语音指令|语音控制帮助|指令帮助|怎么切换(?:模型|思考)?)$/u.test(command)) {
+    return {
+      handled: true,
+      reply: '支持语音指令：换模型 2、切换模型名称、有哪些模型、当前模型、开启深度思考、关闭思考、切换思考等级中。',
+      log: '已播报语音控制帮助',
     };
   }
 

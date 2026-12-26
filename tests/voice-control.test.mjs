@@ -55,3 +55,13 @@ test('does nothing when voice control is disabled or text is ordinary', () => {
   assert.equal(handleVoiceCommand('切换模型 gpt-5.6-sol', { ...baseState, enabled: false }).handled, false);
   assert.equal(handleVoiceCommand('请帮我讲个笑话', baseState).handled, false);
 });
+
+test('supports Chinese numerals 11-20 and voice help command', () => {
+  const twentyModels = Array.from({ length: 20 }, (_, i) => `model-${i + 1}`);
+  const bigState = { ...baseState, models: twentyModels };
+  assert.equal(handleVoiceCommand('切换到第十二个模型', bigState).model, 'model-12');
+  assert.equal(handleVoiceCommand('换成二十号模型', bigState).model, 'model-20');
+  const help = handleVoiceCommand('语音指令', bigState);
+  assert.equal(help.handled, true);
+  assert.match(help.reply ?? '', /换模型/);
+});

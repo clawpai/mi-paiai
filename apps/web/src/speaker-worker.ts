@@ -3,6 +3,7 @@ import { ChatBot } from '@mi-gpt/chat';
 import type { SpeakerConfig, ThinkingLevel } from './config.js';
 import { handleVoiceCommand } from './voice-control.js';
 import { applyOpenAISelection } from './runtime-selection.js';
+import { sanitizeSecretText } from './sanitize.js';
 
 interface WorkerInput {
   speaker: SpeakerConfig;
@@ -43,11 +44,7 @@ let input: WorkerInput | undefined;
 let runtime = { model: '', models: [] as string[], thinkingLevel: 'default' as ThinkingLevel, voiceControl: true };
 
 function sanitize(value: string): string {
-  return value
-    .replace(/V1:[A-Za-z0-9+/=]+/gu, '[REDACTED_PASSTOKEN]')
-    .replace(/(passToken|pass_token|apiKey|accessToken|password)=([^;\s,]+)/giu, '$1=[REDACTED]')
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/giu, 'Bearer [REDACTED]')
-    .replace(/sk-[A-Za-z0-9._-]{8,}/gu, '[REDACTED_API_KEY]');
+  return sanitizeSecretText(value);
 }
 
 function send(event: WorkerEvent): void {

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -98,6 +99,16 @@ function readString(
   return result;
 }
 
+const BLOCKED_METADATA_HOSTS = new Set([
+  '169.254.169.254',
+  '169.254.170.2',
+  '100.100.100.200',
+  'metadata.google.internal',
+  'metadata.goog',
+  'fd00:ec2::254',
+  '[fd00:ec2::254]',
+]);
+
 function readOptionalUrl(value: unknown, field: string): string | undefined {
   const raw = readString(value, field, 2048);
   if (!raw) return undefined;
@@ -112,6 +123,9 @@ function readOptionalUrl(value: unknown, field: string): string | undefined {
   }
   if (url.username || url.password) {
     throw new Error(`${field} must not contain credentials`);
+  }
+  if (BLOCKED_METADATA_HOSTS.has(url.hostname.toLowerCase())) {
+    throw new Error(`${field} must not point to cloud metadata endpoints`);
   }
   return url.toString().replace(/\/$/, '');
 }
@@ -380,7 +394,7 @@ function writeConfig(configPath: string, config: WebConfig): void {
     // Some mounted filesystems do not expose POSIX permissions.
   }
 
-  const temporaryPath = `${configPath}.${process.pid}.tmp`;
+  const temporaryPath = `${configPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
   writeFileSync(temporaryPath, YAML.stringify(config), { encoding: 'utf8', mode: 0o600 });
   try {
     renameSync(temporaryPath, configPath);

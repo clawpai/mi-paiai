@@ -1,5 +1,5 @@
 // mi-paiai web UI templates.
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.10.0';
 
 import { PROVIDER_PRESETS, PROVIDER_GROUPS, DEFAULT_PROVIDER_ID } from './providers.js';
 
@@ -139,7 +139,7 @@ export const HTML = `<!DOCTYPE html>
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 18px 44px -30px rgba(12,52,110,.35);
   }
   .brand { display: flex; align-items: center; gap: 11px; padding: 2px 6px 4px; }
-  .brand-mark { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 26px -12px rgba(124,92,255,1); }
+  .brand-mark { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 26px -12px rgba(10,132,255,.55); }
   .brand-mark svg { width: 21px; height: 21px; fill: #fff; }
   .brand-title { font-size: 14.5px; font-weight: 650; letter-spacing: -.2px; display: flex; align-items: center; gap: 7px; }
   .brand-sub { font-size: 11px; color: #78808f; margin-top: 2px; }
@@ -238,10 +238,10 @@ export const HTML = `<!DOCTYPE html>
     transition: border-color .18s, box-shadow .18s, background .18s;
   }
   textarea { resize: vertical; min-height: 84px; line-height: 1.6; }
-  input::placeholder, textarea::placeholder { color: rgba(238,241,255,.28); }
+  input::placeholder, textarea::placeholder { color: #8a909b; }
   input:focus, select:focus, textarea:focus { border-color: rgba(10,132,255,.75); background: #fff; box-shadow: 0 0 0 4px rgba(10,132,255,.13); }
   select { appearance: none; cursor: pointer; padding-right: 34px;
-    background-image: linear-gradient(45deg, transparent 50%, rgba(238,241,255,.5) 50%), linear-gradient(135deg, rgba(238,241,255,.5) 50%, transparent 50%);
+    background-image: linear-gradient(45deg, transparent 50%, #6b7280 50%), linear-gradient(135deg, #6b7280 50%, transparent 50%);
     background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
   select option { background: #fff; color: var(--text); }
 
@@ -251,14 +251,14 @@ export const HTML = `<!DOCTYPE html>
   .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; opacity: .75; transition: transform .2s, opacity .2s; }
   .switch input:checked + .track { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
   .switch input:checked + .track::after { transform: translateX(17px); opacity: 1; }
-  .switch input:focus-visible + .track { box-shadow: 0 0 0 4px rgba(124,92,255,.2); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 4px rgba(10,132,255,.22); }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 16px; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; color: var(--text); background: rgba(10,30,60,.05); transition: transform .15s, background .18s, border-color .18s, opacity .18s; white-space: nowrap; }
   .btn:hover:not(:disabled) { transform: translateY(-1px); background: rgba(10,132,255,.12); }
   .btn:disabled { opacity: .42; cursor: not-allowed; }
   .btn svg { width: 15px; height: 15px; fill: currentColor; }
   .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 14px 30px -18px rgba(10,132,255,.85); }
-  .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #8a6dff, #5bb0ff); }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #0071e3, #38b6f7); }
   .btn-ok { background: linear-gradient(135deg, #34c759, #30d158); color: #fff; box-shadow: 0 12px 26px -16px rgba(52,199,89,.95); }
   .btn-ok:hover:not(:disabled) { background: linear-gradient(135deg, #2fb350, #28bd4e); }
   .btn-danger { background: rgba(255,59,48,.09); border-color: rgba(255,59,48,.32); color: #c1121f; }
@@ -347,7 +347,7 @@ export const HTML = `<!DOCTYPE html>
   .toast.show { opacity: 1; transform: translateY(0); }
   .toast.success { border-color: rgba(52,211,153,.5); }
   .toast.error { border-color: rgba(251,113,133,.55); }
-  .toast.info { border-color: rgba(124,92,255,.55); }
+  .toast.info { border-color: rgba(10,132,255,.45); }
 
   /* ---------- responsive ---------- */
   @media (max-width: 1020px) {
@@ -395,7 +395,7 @@ export const HTML = `<!DOCTYPE html>
     </nav>
     <div class="sidebar-foot">
       <div class="pill" id="statusPill"><span class="pill-dot"></span><span id="statusPillText">读取中</span></div>
-      <div class="sidebar-note">每个音箱独立账号与上下文，互不干扰。</div>
+      <div class="sidebar-note">每个音箱独立账号与上下文，互不干扰。开源免费 · MIT</div>
       <button class="btn btn-ghost btn-sm" onclick="logout()">退出登录</button>
     </div>
   </aside>
@@ -492,8 +492,11 @@ export const HTML = `<!DOCTYPE html>
       <div class="card">
         <div class="card-head">
           <div class="card-ico"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg></div>
-          <div><div class="card-title">接口配置</div><div class="card-desc">默认使用你的 Sub2API，也可切换到任意 OpenAI 兼容服务</div></div>
-          <div class="card-head-right"><button class="btn btn-ghost btn-sm" id="btnFetchModels" onclick="fetchModels()">从上游获取模型</button></div>
+          <div><div class="card-title">接口配置</div><div class="card-desc">内置 35+ 主流 AI 厂商预设，也支持任意 OpenAI 兼容服务</div></div>
+          <div class="card-head-right">
+            <button class="btn btn-ghost btn-sm" id="btnTestAi" onclick="testAiConnection()">测试连接</button>
+            <button class="btn btn-ghost btn-sm" id="btnFetchModels" onclick="fetchModels()">从上游获取模型</button>
+          </div>
         </div>
         <div class="card-body">
           <div class="grid">
@@ -517,7 +520,7 @@ ${PROVIDER_OPTIONS_HTML}
             </div>
             <div class="field">
               <label>默认模型</label>
-              <input type="text" id="model" spellcheck="false" list="modelCatalog" placeholder="gpt-5.6-luna">
+              <input type="text" id="model" spellcheck="false" list="modelCatalog" placeholder="gpt-4o-mini">
               <datalist id="modelCatalog"></datalist>
               <div class="hint">新增音箱时默认继承该模型</div>
             </div>
@@ -552,7 +555,7 @@ ${PROVIDER_OPTIONS_HTML}
           </div>
           <details style="margin-top:14px;">
             <summary>高级：手动编辑模型列表（每行一个）</summary>
-            <textarea id="modelOptions" spellcheck="false" style="margin-top:10px;" placeholder="gpt-5.6-luna&#10;deepseek-v4-flash"></textarea>
+            <textarea id="modelOptions" spellcheck="false" style="margin-top:10px;" placeholder="gpt-4o-mini&#10;deepseek-chat"></textarea>
           </details>
         </div>
       </div>
@@ -597,9 +600,13 @@ ${PROVIDER_OPTIONS_HTML}
               <div class="hint">默认关闭；需要时再填写密钥</div>
             </div>
             <div class="field" style="justify-content:center;">
-              <label class="switch"><input type="checkbox" id="ttsCommandEnabled"><span class="track"></span>启用 TTS Command</label>
-              <div class="hint">部分机型需要开启后才会播放语音</div>
+              <label class="switch"><input type="checkbox" id="ttsCommandEnabled" onchange="onTtsCommandChange()"><span class="track"></span>启用 TTS Command</label>
+              <div class="hint">部分机型需要开启后才会播放语音（常见如 5, 1 或 3, 5）</div>
             </div>
+          </div>
+          <div id="ttsCommandConfig" class="grid" style="display:none;margin-top:14px;">
+            <div class="field"><label>TTS Command SIID</label><input type="text" id="ttsCommandSiid" inputmode="numeric" placeholder="5"></div>
+            <div class="field"><label>TTS Command AIID</label><input type="text" id="ttsCommandAiid" inputmode="numeric" placeholder="1"></div>
           </div>
           <div id="ttsVolcanoConfig" style="display:none;margin-top:16px;">
             <div class="grid">
@@ -609,6 +616,10 @@ ${PROVIDER_OPTIONS_HTML}
             <div class="grid" style="margin-top:14px;">
               <div class="field"><label>默认音色</label><select id="ttsDefaultSpeaker"></select></div>
               <div class="field"><label>对外地址</label><input type="text" id="publicURL" spellcheck="false" placeholder="http://NAS_IP:36592"><div class="hint">必须能被小爱音箱访问到</div></div>
+            </div>
+            <div style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnTestTts" onclick="testTts()">试听音色</button>
+              <audio id="ttsPreviewAudio" controls style="display:none;height:34px;"></audio>
             </div>
           </div>
         </div>
@@ -627,6 +638,7 @@ ${PROVIDER_OPTIONS_HTML}
           <div style="display:flex;align-items:center;gap:12px;">
             <label class="switch"><input type="checkbox" id="autoScroll" checked onchange="onAutoScrollChange()"><span class="track"></span>跟随最新</label>
             <button class="btn btn-ghost btn-sm" onclick="refreshLogs()">立即刷新</button>
+            <button class="btn btn-danger btn-sm" onclick="clearLogs()">清空日志</button>
           </div>
         </div>
         <div class="log-list" id="logList"><div class="empty">等待对话...</div></div>
@@ -738,11 +750,9 @@ ${PROVIDER_OPTIONS_HTML}
       }
       if (info.model && !q('model').value.trim()) q('model').value = info.model;
       q('apiKey').placeholder = info.placeholder;
-      q('aiProviderHint').textContent = provider === defaultProviderId
-        ? '默认使用你的 Sub2API，可一键拉取上游模型列表。'
-        : (info.selfHosted
-          ? '自建 / 本地服务：请填写你自己的访问地址（需以 /v1 结尾）。'
-          : '已填入官方地址，可直接一键拉取模型列表。');
+      q('aiProviderHint').textContent = info.selfHosted
+        ? '自建 / 本地服务：请填写你自己的访问地址（通常以 /v1 结尾）。'
+        : '已填入官方地址，可直接测试连接或一键拉取模型列表。';
       updateSummary();
       markDirty();
     }
@@ -934,6 +944,7 @@ ${PROVIDER_OPTIONS_HTML}
             '<div class="speaker-head-right">' +
               '<label class="switch"><input type="checkbox" data-field="enabled"><span class="track"></span>启用</label>' +
               '<label class="switch"><input type="checkbox" data-field="voiceControl"><span class="track"></span>语音切换</label>' +
+              '<button type="button" class="btn btn-ghost btn-sm" onclick="restartSpeaker(this)">重启</button>' +
               '<button type="button" class="btn btn-ghost btn-sm" onclick="toggleAdvanced(this)">账号设置</button>' +
               '<button type="button" class="btn btn-danger btn-sm btn-icon" title="删除音箱" onclick="removeSpeaker(this)">删除</button>' +
             '</div>' +
@@ -1022,9 +1033,9 @@ ${PROVIDER_OPTIONS_HTML}
       while (used['speaker-' + next]) next += 1;
       var id = 'speaker-' + next;
       var holder = document.createElement('div');
-      holder.innerHTML = speakerCardMarkup({ id: id, name: '音箱 ' + next, model: q('model').value || 'gpt-5.6-luna' }, cards.length, null);
+      holder.innerHTML = speakerCardMarkup({ id: id, name: '音箱 ' + next, model: q('model').value || 'gpt-4o-mini' }, cards.length, null);
       var card = holder.firstElementChild;
-      card.querySelector('[data-field="model"]').value = q('model').value || 'gpt-5.6-luna';
+      card.querySelector('[data-field="model"]').value = q('model').value || 'gpt-4o-mini';
       card.querySelector('[data-field="name"]').value = '音箱 ' + next;
       card.querySelector('[data-field="enabled"]').checked = true;
       card.querySelector('[data-field="voiceControl"]').checked = true;
@@ -1075,7 +1086,7 @@ ${PROVIDER_OPTIONS_HTML}
       var config = {
         provider: q('aiProvider').value,
         openai: {
-          model: q('model').value.trim() || 'gpt-5.6-luna',
+          model: q('model').value.trim() || 'gpt-4o-mini',
           baseURL: q('baseURL').value.trim(),
           apiKey: q('apiKey').value
         },
@@ -1084,7 +1095,11 @@ ${PROVIDER_OPTIONS_HTML}
         models: currentModels(),
         speakers: speakers
       };
-      if (q('ttsCommandEnabled').checked) config.ttsCommand = [3, 5];
+      if (q('ttsCommandEnabled').checked) {
+        var siid = Number.parseInt(q('ttsCommandSiid').value.trim(), 10);
+        var aiid = Number.parseInt(q('ttsCommandAiid').value.trim(), 10);
+        config.ttsCommand = [Number.isInteger(siid) ? siid : 5, Number.isInteger(aiid) ? aiid : 1];
+      }
       var ttsProvider = q('ttsProvider').value;
       if (ttsProvider) {
         config.tts = { provider: ttsProvider };
@@ -1121,10 +1136,10 @@ ${PROVIDER_OPTIONS_HTML}
       var data = await res.json();
       var cfg = data.config || {};
       secrets = data.secretsConfigured || { speakers: {} };
-      q('aiProvider').value = cfg.provider || 'sub2api';
+      q('aiProvider').value = cfg.provider || defaultProviderId;
       q('baseURL').value = (cfg.openai && cfg.openai.baseURL) || 'https://api.openai.com/v1';
       q('baseURL').dataset.autoUrl = (aiProviders[q('aiProvider').value] || {}).url || '';
-      q('model').value = (cfg.openai && cfg.openai.model) || 'gpt-5.6-luna';
+      q('model').value = (cfg.openai && cfg.openai.model) || 'gpt-4o-mini';
       q('apiKey').value = '';
       q('apiKeyTag').style.display = secrets.openaiApiKey ? '' : 'none';
       q('systemPrompt').value = (cfg.prompt && cfg.prompt.system) || '';
@@ -1141,6 +1156,8 @@ ${PROVIDER_OPTIONS_HTML}
       var tts = cfg.tts || {};
       q('ttsProvider').value = tts.provider || '';
       q('ttsCommandEnabled').checked = Array.isArray(cfg.ttsCommand);
+      q('ttsCommandSiid').value = Array.isArray(cfg.ttsCommand) ? String(cfg.ttsCommand[0]) : '5';
+      q('ttsCommandAiid').value = Array.isArray(cfg.ttsCommand) ? String(cfg.ttsCommand[1]) : '1';
       if (tts.volcano) {
         q('ttsVolcanoAppId').value = tts.volcano.appId || '';
         q('ttsVolcanoAccessToken').value = '';
@@ -1149,6 +1166,7 @@ ${PROVIDER_OPTIONS_HTML}
       q('publicURL').value = cfg.publicURL || '';
       await loadTtsSpeakers(tts.defaultSpeaker);
       onTtsProviderChange();
+      onTtsCommandChange();
       markSaved();
       updateSummary();
       await updateStatus();
@@ -1157,6 +1175,81 @@ ${PROVIDER_OPTIONS_HTML}
       var provider = q('ttsProvider').value;
       q('ttsVolcanoConfig').style.display = provider === 'volcano' ? '' : 'none';
       markDirty();
+    }
+    function onTtsCommandChange() {
+      q('ttsCommandConfig').style.display = q('ttsCommandEnabled').checked ? '' : 'none';
+      markDirty();
+    }
+    async function testAiConnection() {
+      var button = q('btnTestAi');
+      button.disabled = true;
+      button.textContent = '测试中...';
+      try {
+        var res = await apiFetch('/api/test-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ baseURL: q('baseURL').value.trim(), apiKey: q('apiKey').value })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.ok) throw new Error(data.error || '连接失败');
+        showToast('连接成功 · 延迟 ' + data.latencyMs + 'ms · 可用模型 ' + data.modelCount + ' 个', 'success');
+      } catch (error) {
+        showToast('连接测试失败：' + error.message, 'error');
+      }
+      button.disabled = false;
+      button.textContent = '测试连接';
+    }
+    async function testTts() {
+      var button = q('btnTestTts');
+      var audio = q('ttsPreviewAudio');
+      button.disabled = true;
+      button.textContent = '合成中...';
+      try {
+        var speaker = encodeURIComponent(q('ttsDefaultSpeaker').value || '');
+        var text = encodeURIComponent('你好，我是 mi-paiai 小爱音箱助手，当前语音合成工作正常。');
+        var res = await apiFetch('/api/test-tts?text=' + text + (speaker ? '&speaker=' + speaker : ''));
+        if (!res.ok) throw new Error(await readError(res, 'TTS 试听失败'));
+        var blob = await res.blob();
+        if (audio.dataset.blobUrl) URL.revokeObjectURL(audio.dataset.blobUrl);
+        var url = URL.createObjectURL(blob);
+        audio.dataset.blobUrl = url;
+        audio.src = url;
+        audio.style.display = '';
+        audio.play().catch(function () { /* autoplay may require user gesture */ });
+        showToast('试听语音已生成', 'success');
+      } catch (error) {
+        showToast('试听失败：' + error.message, 'error');
+      }
+      button.disabled = false;
+      button.textContent = '试听音色';
+    }
+    async function restartSpeaker(button) {
+      var card = button.closest('.speaker');
+      var id = card && card.dataset.speakerId;
+      if (!id) return;
+      button.disabled = true;
+      button.textContent = '重启中...';
+      try {
+        var res = await apiFetch('/api/speakers/' + encodeURIComponent(id) + '/restart', { method: 'POST' });
+        if (!res.ok) throw new Error(await readError(res, '重启失败'));
+        showToast('已触发音箱单独重启', 'success');
+        await updateStatus();
+      } catch (error) {
+        showToast('重启失败：' + error.message, 'error');
+      }
+      button.disabled = false;
+      button.textContent = '重启';
+    }
+    async function clearLogs() {
+      try {
+        var res = await apiFetch('/api/logs', { method: 'DELETE' });
+        if (!res.ok) throw new Error(await readError(res, '清空日志失败'));
+        lastLogKey = '';
+        await loadLogs(true);
+        showToast('日志已清空', 'info');
+      } catch (error) {
+        showToast('清空失败：' + error.message, 'error');
+      }
     }
     async function saveConfig() {
       var button = q('btnSave');

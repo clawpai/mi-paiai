@@ -1,53 +1,53 @@
-# 安装教程
+<div align="center">
 
-本教程适用于普通 Linux 服务器、群晖/威联通/小米等 NAS，以及 ARM 单板机。
+# 🚀 完整安装与部署教程
+
+[← 返回主页](../README.md) · [配置教程](./CONFIGURATION.md) · [语音指令](./VOICE_COMMANDS.md) · [安全说明](./SECURITY.md)
+
+</div>
+
+---
+
+> [!TIP]
+> `mi-paiai` **100% 开源免费（MIT 协议）**，官方多架构镜像免费托管于 GHCR，支持 `linux/amd64`、`linux/arm64`、`linux/arm/v7`（群晖 / 威联通 / 飞牛 / 小米 NAS / 树莓派 / 通用 Linux 服务器）。
 
 ## 1. 架构支持
 
-| 平台 | 镜像平台 |
+| 硬件平台 | 镜像架构 |
 |---|---|
-| Intel / AMD 64 位 | `linux/amd64` |
-| ARM64 NAS / 树莓派 4/5 | `linux/arm64` |
-| 32 位 ARMv7 | `linux/arm/v7` |
+| x86_64 服务器 / PC / 群晖 / 飞牛 | `linux/amd64` |
+| ARM64 NAS / 树莓派 4/5 / Apple Silicon | `linux/arm64` |
+| 32 位 ARMv7 设备 | `linux/arm/v7` |
 
-Docker 会自动选择正确架构，不需要手动添加后缀。
+Docker 会自动匹配宿主机架构，无需手动指定平台后缀。
 
-## 2. Docker Compose 安装
+---
 
-### 2.1 获取文件
+## 2. Docker Compose 部署（推荐）
+
+### 2.1 拉取仓库
 
 ```bash
 git clone https://github.com/clawpai/mi-paiai.git
 cd mi-paiai
 ```
 
-### 2.2 创建持久化目录
+### 2.2 准备持久化目录与凭据
 
 ```bash
 mkdir -p data/config data/secrets
-```
 
-数据目录说明：
-
-```text
-data/
-├── config/     # default.yaml，应用配置
-└── secrets/    # 面板登录凭据，仅容器只读挂载
-```
-
-### 2.3 生成面板凭据
-
-```bash
 printf '%s\n' 'admin' > data/secrets/auth_username
 openssl rand -base64 24 > data/secrets/auth_password
 openssl rand -base64 48 > data/secrets/auth_secret
+
 chmod 600 data/secrets/*
 sudo chown -R 1000:1000 data
 ```
 
-`auth_password` 至少 12 位；`auth_secret` 至少 32 位。
+> 凭据长度要求：`auth_username` ≥ 3 位，`auth_password` ≥ 12 位，`auth_secret` ≥ 32 位。
 
-### 2.4 启动
+### 2.3 启动服务
 
 ```bash
 docker compose pull
@@ -55,28 +55,17 @@ docker compose up -d
 docker compose ps
 ```
 
-浏览器访问：
-
-```text
-http://服务器IP:36592
-```
-
-查看登录密码：
+访问 `http://<服务器IP>:36592`，查看随机密码：
 
 ```bash
 cat data/secrets/auth_password
 ```
 
-## 3. NAS 大硬盘部署
+---
 
-建议把 `data` 放在大容量数据盘，而不是 Docker 的小系统分区。例如：
+## 3. NAS 大容量数据盘部署
 
-```text
-/mnt/storage/docker/mi-paiai/config
-/mnt/storage/docker/mi-paiai/secrets
-```
-
-然后修改 `docker-compose.yml`：
+建议将持久化目录放在大容量数据卷中：
 
 ```yaml
 volumes:
@@ -84,75 +73,81 @@ volumes:
   - /mnt/storage/docker/mi-paiai/secrets:/run/secrets:ro
 ```
 
-只移动本项目自己的目录。不要手动修改 Docker 的 `overlay2`、`containers`、`image` 或厂商系统容器。
+> 只调整本项目自己的挂载路径，切勿改动 NAS 系统的 Docker `overlay2` 或官方系统容器。
 
-## 4. host 网络模式
+---
 
-普通系统优先使用默认 bridge 网络和端口映射。如果出现以下情况，可改用 host 网络：
+## 4. Host 网络模式（Bridge 无法联网时）
 
-- 容器能启动，但无法连接小米或 AI 接口；
-- NAS 的 Docker bridge DNS 不可用；
-- 日志持续显示域名解析或连接超时。
-
-Compose 修改：
+如遇到容器启动成功但无法访问小米或 AI 接口、DNS 解析超时，可在 `docker-compose.yml` 中改用 `host` 网络：
 
 ```yaml
 services:
   mi-paiai:
     network_mode: host
-    # 使用 host 后删除 ports
+    # 启用 network_mode: host 后请移除 ports 段落
 ```
 
-不要为了本项目修改整台 NAS 的 DNS、默认路由、防火墙或 Docker daemon。
+---
 
-## 5. 更新
+## 5. 更新与卸载
+
+### 更新镜像（保留所有配置）
 
 ```bash
 docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-持久化配置位于 `data/config` 和 `data/secrets`，更新镜像不会覆盖它们。
-
-## 6. 卸载
+### 卸载
 
 ```bash
 docker compose down
 ```
 
-如需彻底删除个人数据，再手动删除项目自己的 `data` 目录。不要运行全局 `docker system prune -a`，它可能影响同一 NAS 上的其他容器。
+如需彻底清除本地配置与密钥，再手动删除项目目录下的 `data/`。
 
-## 7. 从源码构建
+---
+
+## 6. 环境变量说明
+
+| 变量名 | 默认值 | 说明 |
+|---|---|---|
+| `PORT` | `36592` | Web 控制台监听端口 |
+| `MIPAIAI_CONFIG_DIR` | `/app/config` | 配置文件目录 |
+| `AUTH_USERNAME_FILE` / `AUTH_USERNAME` | — | 控制台登录用户名（推荐 `_FILE` 挂载） |
+| `AUTH_PASSWORD_FILE` / `AUTH_PASSWORD` | — | 登录密码（≥ 12 字符） |
+| `AUTH_SECRET_FILE` / `AUTH_SECRET` | — | Session 签名密钥（≥ 32 字符） |
+| `COOKIE_SECURE` | `false` | 经由 HTTPS 反向代理访问时设为 `true`（同时自动开启 HSTS） |
+| `MIPAIAI_BLOCK_PRIVATE_UPSTREAM` | `false` | 设为 `true` 时额外禁止 AI 上游指向内网/回环 IP（如不使用本地 Ollama 时可开启） |
+
+---
+
+## 7. 源码构建与验证
 
 ```bash
 corepack enable
 pnpm install --frozen-lockfile
 pnpm privacy-check
+pnpm audit --audit-level high
 pnpm typecheck
 pnpm test
 docker build -t mi-paiai:local .
 ```
 
-## 8. 常见问题
+---
 
-### 页面打不开
+## 8. 常见问题排查
 
 ```bash
+# 查看容器状态与健康检查
 docker ps --filter name=mi-paiai
+docker inspect mi-paiai --format '{{.State.Health.Status}}'
+curl -fsS http://127.0.0.1:36592/healthz
+
+# 查看容器日志
 docker logs --tail 100 mi-paiai
-curl -I http://127.0.0.1:36592/
 ```
 
-### Permission denied
-
-确保挂载目录可由容器 UID 1000 写入：
-
-```bash
-sudo chown -R 1000:1000 data
-sudo chmod 700 data/config data/secrets
-sudo chmod 600 data/secrets/*
-```
-
-### 小米登录需要验证码
-
-优先填写 PassToken。不要把 PassToken 发到 Issue、群聊或截图中。
+- **Permission denied**：确认宿主机目录已赋权给 UID/GID `1000`：`sudo chown -R 1000:1000 data && sudo chmod 700 data/config data/secrets && sudo chmod 600 data/secrets/*`。
+- **小米登录要求验证码**：在音箱管理卡片中优先填写 `PassToken`，切勿将 `PassToken` 粘贴到公开 Issue 或截图中。

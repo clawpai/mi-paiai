@@ -15,11 +15,13 @@ import {
   type WebConfig,
 } from './config.js';
 import { SpeakerManager, type SpeakerRuntimeEvent, type SpeakerRuntimeStatus } from './speaker-manager.js';
+import { assertSafeUpstreamUrl, readBoundedText, sanitizeSecretText } from './sanitize.js';
 import { HTML, LOGIN_HTML, APP_VERSION } from './ui.js';
 
 console.log('Starting mi-paiai...');
 
 const DEFAULT_PORT = 36592;
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const CONFIG_DIR = process.env.MIPAIAI_CONFIG_DIR
   ? resolve(process.env.MIPAIAI_CONFIG_DIR)
@@ -50,20 +52,26 @@ function secureEqual(left: string, right: string): boolean {
   return timingSafeEqual(leftDigest, rightDigest);
 }
 
-const kBanner = [
-  '',
-  '  mi-paiai v' + APP_VERSION,
-  '  多账号 · 多音箱 · 独立上下文',
-  '',
-].join(String.fromCharCode(10));
-
 const ttsSecret = nanoid(32);
 const ttsSecretPath = '/' + ttsSecret;
 const ttsPath = ttsSecretPath + '/tts/tts.mp3';
 const ttsSpeakersPath = ttsSecretPath + '/tts/speakers';
 
+const TTS_SPEAKERS = [
+  { name: '湾区大叔', gender: '男', speaker: 'zh_male_wanqudashu_moon_bigtts' },
+  { name: '呆萌川妹', gender: '女', speaker: 'zh_female_daimengchuanmei_moon_bigtts' },
+  { name: '广州德哥', gender: '男', speaker: 'zh_male_guozhoudege_moon_bigtts' },
+  { name: '北京小爷', gender: '男', speaker: 'zh_male_beijingxiaoye_moon_bigtts' },
+  { name: '少年梓辛', gender: '男', speaker: 'zh_male_shaonianzixin_moon_bigtts' },
+  { name: '魅力女友', gender: '女', speaker: 'zh_female_meilinvyou_moon_bigtts' },
+  { name: '深夜播客', gender: '男', speaker: 'zh_male_shenyeboke_moon_bigtts' },
+  { name: '柔美女友', gender: '女', speaker: 'zh_female_sajiaonvyou_moon_bigtts' },
+  { name: '撒娇学妹', gender: '女', speaker: 'zh_female_yuanqinvyou_moon_bigtts' },
+  { name: '浩宇小哥', gender: '男', speaker: 'zh_male_haoyuxiaoge_moon_bigtts' },
+] as const;
+
 const logs: { id: number; time: string; type: string; content: string; speaker?: string }[] = [];
-const MAX_LOGS = 100;
+const MAX_LOGS = 200;
 const recentLogSignatures = new Map<string, number>();
 let nextLogId = 1;
 
@@ -78,9 +86,10 @@ function logSignature(content: string, speaker?: string): string {
 }
 
 function addLog(type: string, content: string, speaker?: string): void {
-  if (!content.trim()) return;
+  const clean = sanitizeSecretText(content);
+  if (!clean.trim()) return;
   const now = Date.now();
-  const signature = logSignature(content, speaker);
+  const signature = logSignature(clean, speaker);
   const previous = recentLogSignatures.get(signature);
   // 上游可能在极短时间内从多个钩子重复打印同一句话，避免日志刷屏。
   if (previous !== undefined && now - previous < 2500) return;
@@ -91,13 +100,14 @@ function addLog(type: string, content: string, speaker?: string): void {
     }
   }
   const time = new Date(now).toLocaleTimeString('zh-CN', { hour12: false });
-  logs.push({ id: nextLogId++, time, type, content, speaker });
+  logs.push({ id: nextLogId++, time, type, content: clean, speaker });
   if (logs.length > MAX_LOGS) logs.shift();
 }
 
 export interface RuntimeController {
   start(config: WebConfig): Promise<void>;
   stop(): Promise<void>;
+  restartSpeaker?(speakerId: string, config: WebConfig): Promise<void>;
   getStatuses(): SpeakerRuntimeStatus[];
 }
 
@@ -117,19 +127,28 @@ function validateSpeaker(speaker: SpeakerConfig): void {
 }
 
 async function fetchUpstreamModels(config: WebConfig): Promise<string[]> {
-  if (!config.openai.apiKey) throw new Error('请先保存 Sub2API Key');
-  const url = new URL(config.openai.baseURL.replace(/\/$/, '') + '/models');
+  if (!config.openai.apiKey) throw new Error('请先填写或保存 API Key');
+  const baseEndpoint = assertSafeUpstreamUrl(config.openai.baseURL, 'API Base URL');
+  const url = new URL(baseEndpoint.toString().replace(/\/$/, '') + '/models');
   const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${config.openai.apiKey}`,
       Accept: 'application/json',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(15_000),
   });
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(`上游返回重定向 HTTP ${response.status}，请填写最终 API Base URL`);
+  }
   if (!response.ok) throw new Error(`上游返回 HTTP ${response.status}`);
-  const contentLength = Number(response.headers.get('content-length') || '0');
-  if (contentLength > 2 * 1024 * 1024) throw new Error('上游模型列表过大');
-  const body = await response.json() as { data?: unknown } | unknown[];
+  const rawBody = await readBoundedText(response, 2 * 1024 * 1024);
+  let body: { data?: unknown } | unknown[];
+  try {
+    body = JSON.parse(rawBody) as { data?: unknown } | unknown[];
+  } catch {
+    throw new Error('上游返回的模型列表不是有效 JSON');
+  }
   const entries = Array.isArray(body) ? body : Array.isArray(body.data) ? body.data : null;
   if (!entries) throw new Error('上游返回的模型列表格式不支持');
   const models = entries
@@ -150,7 +169,7 @@ function inputText(value: unknown, maxLength = 200): string {
 }
 
 function clientError(error: unknown, fallback: string): string {
-  const message = error instanceof Error ? error.message : '';
+  const message = error instanceof Error ? sanitizeSecretText(error.message) : '';
   return message && message.length <= 300 ? message : fallback;
 }
 
@@ -189,7 +208,7 @@ function requestVolcanoTts(config: WebConfig, text: string, speaker: string): Pr
 
   const postData = JSON.stringify({
     app: { appid: volcano.appId, token: volcano.accessToken, cluster: 'volcano_tts' },
-    user: { uid: config.speakers.find((speaker) => speaker.enabled)?.userId || 'user1' },
+    user: { uid: config.speakers.find((item) => item.enabled)?.userId || 'user1' },
     audio: { voice_type: speaker, encoding: 'mp3', rate: 24000 },
     request: { reqid: nanoid(), text, text_type: 'plain', operation: 'query' },
   });
@@ -260,14 +279,25 @@ function requestVolcanoTts(config: WebConfig, text: string, speaker: string): Pr
   });
 }
 
-export function createApp(options: CreateAppOptions = {}): express.Express {
+export interface ManagedExpressApp extends express.Express {
+  shutdownRuntime?: () => Promise<void>;
+}
+
+export function createApp(options: CreateAppOptions = {}): ManagedExpressApp {
   const configPath = options.configPath ?? CONFIG_PATH;
-  const app = express();
+  const app: ManagedExpressApp = express();
   let state: ServiceState = 'stopped';
   let lastError = '';
   let configLoaded = false;
   let cachedConfig: WebConfig;
+  let lifecycleQueue: Promise<unknown> = Promise.resolve();
   const speakerStatuses = new Map<string, SpeakerRuntimeStatus>();
+
+  const withLifecycleLock = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = lifecycleQueue.then(task, task);
+    lifecycleQueue = run.then(() => undefined, () => undefined);
+    return run;
+  };
 
   const loadWebConfig = (): WebConfig => {
     if (!configLoaded) {
@@ -330,18 +360,33 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const runtimeController: RuntimeController =
     options.runtimeController || new SpeakerManager({ onEvent: handleRuntimeEvent, ttsSecretPath });
 
+  app.shutdownRuntime = async () => {
+    await withLifecycleLock(async () => {
+      await runtimeController.stop();
+      refreshStatuses();
+      state = 'stopped';
+    });
+  };
+
   app.disable('x-powered-by');
   app.set('trust proxy', false);
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'no-referrer');
     res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.set('Cross-Origin-Opener-Policy', 'same-origin');
+    if (!req.path.startsWith(ttsSecretPath + '/')) {
+      res.set('Cross-Origin-Resource-Policy', 'same-origin');
+    }
+    if (process.env.COOKIE_SECURE === 'true') {
+      res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     res.set(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     );
-    if (_req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
     next();
   });
   app.use(express.json({ limit: '32kb', strict: true }));
@@ -349,7 +394,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     cookieSession({
       name: 'session',
       keys: [AUTH_SECRET],
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: SESSION_MAX_AGE_MS,
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.COOKIE_SECURE === 'true',
@@ -380,8 +425,25 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     next();
   });
 
+  app.get('/healthz', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, version: APP_VERSION, state });
+  });
+
   const failedLogins = new Map<string, { count: number; resetAt: number }>();
-  const activeSessions = new Set<string>();
+  const activeSessions = new Map<string, number>();
+
+  const hasValidSession = (req: express.Request): boolean => {
+    const sessionId = req.session?.sessionId;
+    if (req.session?.authenticated !== true || typeof sessionId !== 'string') return false;
+    const expiresAt = activeSessions.get(sessionId);
+    if (expiresAt === undefined) return false;
+    if (expiresAt <= Date.now()) {
+      activeSessions.delete(sessionId);
+      return false;
+    }
+    return true;
+  };
 
   app.post('/api/login', (req, res) => {
     const key = req.socket.remoteAddress || 'unknown';
@@ -399,7 +461,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const passwordValid = secureEqual(password, AUTH_PASSWORD);
     if (!usernameValid || !passwordValid) {
       if (!failures || failures.resetAt <= now) {
-        if (failedLogins.size >= 1000) failedLogins.delete(failedLogins.keys().next().value as string);
+        if (failedLogins.size >= 1000) {
+          for (const [entryKey, entry] of failedLogins) {
+            if (entry.resetAt <= now) failedLogins.delete(entryKey);
+          }
+          if (failedLogins.size >= 1000) failedLogins.delete(failedLogins.keys().next().value as string);
+        }
         failedLogins.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
       } else {
         failures.count += 1;
@@ -409,16 +476,18 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
 
     failedLogins.delete(key);
+    for (const [sid, expiresAt] of activeSessions) {
+      if (expiresAt <= now) activeSessions.delete(sid);
+    }
+    if (activeSessions.size >= 100) activeSessions.delete(activeSessions.keys().next().value as string);
     const sessionId = nanoid(32);
-    if (activeSessions.size >= 100) activeSessions.delete(activeSessions.values().next().value as string);
-    activeSessions.add(sessionId);
+    activeSessions.set(sessionId, now + SESSION_MAX_AGE_MS);
     req.session = { authenticated: true, sessionId };
     res.json({ success: true });
   });
 
   app.use('/api', (req, res, next) => {
-    const sessionId = req.session?.sessionId;
-    if (req.session?.authenticated === true && typeof sessionId === 'string' && activeSessions.has(sessionId)) {
+    if (hasValidSession(req)) {
       next();
       return;
     }
@@ -442,65 +511,18 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.get('/api/logs', (_req, res) => res.json({ logs }));
 
+  app.delete('/api/logs', (_req, res) => {
+    logs.length = 0;
+    recentLogSignatures.clear();
+    res.json({ success: true });
+  });
+
   app.get('/api/config', (_req, res) => {
     try {
       res.json(publicConfig(loadWebConfig()));
     } catch (error) {
       console.error('Failed to load configuration:', error);
       res.status(500).json({ error: '读取配置失败' });
-    }
-  });
-
-  app.put('/api/config', async (req, res) => {
-    try {
-      const wasRunning = state === 'running' || state === 'starting';
-      const saved = saveConfig(configPath, req.body);
-      setWebConfig(saved);
-      // 保存即在正在运行时热重启，让新配置立刻生效，无需手动重启容器。
-      if (wasRunning) {
-        try {
-          await runtimeController.stop();
-          await launchSpeakers(false);
-          addLog('system', '♻️ 配置已更新并即时生效');
-        } catch (error) {
-          state = 'error';
-          lastError = clientError(error, '配置已保存，但重新加载失败');
-          addLog('system', '❌ ' + lastError);
-        }
-      }
-      res.json({ ...publicConfig(saved), applied: wasRunning });
-    } catch (error) {
-      const message = clientError(error, '配置无效');
-      res.status(400).json({ error: message });
-    }
-  });
-
-  app.post('/api/models', async (req, res) => {
-    try {
-      const config = loadWebConfig();
-      const inputBaseURL = inputText(req.body?.baseURL, 2048);
-      const inputApiKey = inputText(req.body?.apiKey, 8192);
-      const nextConfig = {
-        ...config,
-        openai: {
-          ...config.openai,
-          baseURL: inputBaseURL || config.openai.baseURL,
-          apiKey: inputApiKey || config.openai.apiKey,
-        },
-      };
-      const endpoint = new URL(nextConfig.openai.baseURL);
-      if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
-        throw new Error('API Base URL 必须使用 http 或 https');
-      }
-      if (endpoint.username || endpoint.password) throw new Error('API Base URL 不能包含账号密码');
-      const models = await fetchUpstreamModels(nextConfig);
-      const merged = [...new Set(config.models.concat(models))];
-      const saved = saveConfig(configPath, { ...config, models: merged });
-      setWebConfig(saved);
-      res.json({ models: merged });
-    } catch (error) {
-      const message = clientError(error, '获取模型列表失败');
-      res.status(502).json({ error: message });
     }
   });
 
@@ -528,7 +550,86 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     refreshStatuses();
   };
 
-  app.post('/api/start', async (_req, res) => {
+  app.put('/api/config', createFixedWindowLimiter(30, 60 * 1000), async (req, res) => {
+    try {
+      const result = await withLifecycleLock(async () => {
+        const wasRunning = state === 'running' || state === 'starting';
+        const saved = saveConfig(configPath, req.body);
+        setWebConfig(saved);
+        // 保存即在正在运行时热重启，让新配置立刻生效，无需手动重启容器。
+        if (wasRunning) {
+          try {
+            await runtimeController.stop();
+            await launchSpeakers(false);
+            addLog('system', '♻️ 配置已更新并即时生效');
+          } catch (error) {
+            state = 'error';
+            lastError = clientError(error, '配置已保存，但重新加载失败');
+            addLog('system', '❌ ' + lastError);
+          }
+        }
+        return { ...publicConfig(saved), applied: wasRunning };
+      });
+      res.json(result);
+    } catch (error) {
+      const message = clientError(error, '配置无效');
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.post('/api/models', createFixedWindowLimiter(20, 60 * 1000), async (req, res) => {
+    try {
+      const config = loadWebConfig();
+      const inputBaseURL = inputText(req.body?.baseURL, 2048);
+      const inputApiKey = inputText(req.body?.apiKey, 8192);
+      const nextConfig = {
+        ...config,
+        openai: {
+          ...config.openai,
+          baseURL: inputBaseURL || config.openai.baseURL,
+          apiKey: inputApiKey || config.openai.apiKey,
+        },
+      };
+      assertSafeUpstreamUrl(nextConfig.openai.baseURL, 'API Base URL');
+      const models = await fetchUpstreamModels(nextConfig);
+      const merged = [...new Set(config.models.concat(models))];
+      const saved = saveConfig(configPath, { ...config, models: merged });
+      setWebConfig(saved);
+      res.json({ models: merged });
+    } catch (error) {
+      const message = clientError(error, '获取模型列表失败');
+      res.status(502).json({ error: message });
+    }
+  });
+
+  app.post('/api/test-ai', createFixedWindowLimiter(10, 60 * 1000), async (req, res) => {
+    const startedAt = Date.now();
+    try {
+      const config = loadWebConfig();
+      const inputBaseURL = inputText(req.body?.baseURL, 2048);
+      const inputApiKey = inputText(req.body?.apiKey, 8192);
+      const nextConfig = {
+        ...config,
+        openai: {
+          ...config.openai,
+          baseURL: inputBaseURL || config.openai.baseURL,
+          apiKey: inputApiKey || config.openai.apiKey,
+        },
+      };
+      assertSafeUpstreamUrl(nextConfig.openai.baseURL, 'API Base URL');
+      const models = await fetchUpstreamModels(nextConfig);
+      res.json({
+        ok: true,
+        latencyMs: Math.max(1, Date.now() - startedAt),
+        modelCount: models.length,
+      });
+    } catch (error) {
+      const message = clientError(error, '连接上游 AI 服务失败');
+      res.status(502).json({ ok: false, error: message });
+    }
+  });
+
+  app.post('/api/start', createFixedWindowLimiter(20, 60 * 1000), async (_req, res) => {
     if (state === 'running' || state === 'starting') {
       res.json({ success: true, state, speakers: [...speakerStatuses.values()] });
       return;
@@ -539,8 +640,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
 
     try {
-      setWebConfig(loadWebConfig());
-      await launchSpeakers(true);
+      await withLifecycleLock(async () => {
+        setWebConfig(loadWebConfig());
+        await launchSpeakers(true);
+      });
       res.status(202).json({ success: true, state, speakers: [...speakerStatuses.values()] });
     } catch (error) {
       state = 'error';
@@ -551,17 +654,46 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post('/api/stop', async (_req, res) => {
+  app.post('/api/speakers/:id/restart', createFixedWindowLimiter(20, 60 * 1000), async (req, res) => {
+    const speakerId = inputText(req.params.id, 64);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(speakerId)) {
+      res.status(400).json({ error: '无效的音箱 ID' });
+      return;
+    }
+    try {
+      await withLifecycleLock(async () => {
+        const config = loadWebConfig();
+        const speaker = config.speakers.find((item) => item.id === speakerId && item.enabled);
+        if (!speaker) throw new Error('未找到已启用的音箱');
+        validateSpeaker(speaker);
+        if (runtimeController.restartSpeaker) {
+          await runtimeController.restartSpeaker(speakerId, config);
+        } else {
+          await runtimeController.stop();
+          await launchSpeakers(false);
+        }
+        refreshStatuses();
+      });
+      res.status(202).json({ success: true, state, speakers: [...speakerStatuses.values()] });
+    } catch (error) {
+      const message = clientError(error, '重启音箱失败');
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.post('/api/stop', createFixedWindowLimiter(20, 60 * 1000), async (_req, res) => {
     if (state === 'stopped') {
       res.json({ success: true, state });
       return;
     }
     state = 'stopping';
     try {
-      await runtimeController.stop();
-      refreshStatuses();
-      state = 'stopped';
-      addLog('system', '🛑 所有音箱服务已停止');
+      await withLifecycleLock(async () => {
+        await runtimeController.stop();
+        refreshStatuses();
+        state = 'stopped';
+        addLog('system', '🛑 所有音箱服务已停止');
+      });
       res.json({ success: true, state });
     } catch (error) {
       state = 'error';
@@ -580,18 +712,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   });
 
   app.get('/api/tts-speakers', (_req, res) => {
-    res.json([
-      { name: '湾区大叔', gender: '男', speaker: 'zh_male_wanqudashu_moon_bigtts' },
-      { name: '呆萌川妹', gender: '女', speaker: 'zh_female_daimengchuanmei_moon_bigtts' },
-      { name: '广州德哥', gender: '男', speaker: 'zh_male_guozhoudege_moon_bigtts' },
-      { name: '北京小爷', gender: '男', speaker: 'zh_male_beijingxiaoye_moon_bigtts' },
-      { name: '少年梓辛', gender: '男', speaker: 'zh_male_shaonianzixin_moon_bigtts' },
-      { name: '魅力女友', gender: '女', speaker: 'zh_female_meilinvyou_moon_bigtts' },
-      { name: '深夜播客', gender: '男', speaker: 'zh_male_shenyeboke_moon_bigtts' },
-      { name: '柔美女友', gender: '女', speaker: 'zh_female_sajiaonvyou_moon_bigtts' },
-      { name: '撒娇学妹', gender: '女', speaker: 'zh_female_yuanqinvyou_moon_bigtts' },
-      { name: '浩宇小哥', gender: '男', speaker: 'zh_male_haoyuxiaoge_moon_bigtts' },
-    ]);
+    res.json(TTS_SPEAKERS);
   });
 
   app.get('/api/test-tts', createFixedWindowLimiter(10, 60 * 1000), async (req, res) => {
@@ -602,7 +723,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
     try {
       const config = loadWebConfig();
-      const speaker = config.tts?.defaultSpeaker || 'zh_female_daimengchuanmei_moon_bigtts';
+      const requestedSpeaker = inputText(req.query.speaker, 100);
+      const defaultSpeaker = config.tts?.defaultSpeaker || 'zh_female_daimengchuanmei_moon_bigtts';
+      const speaker = /^[A-Za-z0-9_]+$/.test(requestedSpeaker) ? requestedSpeaker : defaultSpeaker;
       const audio = await requestVolcanoTts(config, text, speaker);
       res.set('Content-Type', 'audio/mpeg');
       res.set('Cache-Control', 'no-store');
@@ -614,18 +737,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   });
 
   app.get(ttsSpeakersPath, (_req, res) => {
-    res.json([
-      { name: '湾区大叔', gender: '男', speaker: 'zh_male_wanqudashu_moon_bigtts' },
-      { name: '呆萌川妹', gender: '女', speaker: 'zh_female_daimengchuanmei_moon_bigtts' },
-      { name: '广州德哥', gender: '男', speaker: 'zh_male_guozhoudege_moon_bigtts' },
-      { name: '北京小爷', gender: '男', speaker: 'zh_male_beijingxiaoye_moon_bigtts' },
-      { name: '少年梓辛', gender: '男', speaker: 'zh_male_shaonianzixin_moon_bigtts' },
-      { name: '魅力女友', gender: '女', speaker: 'zh_female_meilinvyou_moon_bigtts' },
-      { name: '深夜播客', gender: '男', speaker: 'zh_male_shenyeboke_moon_bigtts' },
-      { name: '柔美女友', gender: '女', speaker: 'zh_female_sajiaonvyou_moon_bigtts' },
-      { name: '撒娇学妹', gender: '女', speaker: 'zh_female_yuanqinvyou_moon_bigtts' },
-      { name: '浩宇小哥', gender: '男', speaker: 'zh_male_haoyuxiaoge_moon_bigtts' },
-    ]);
+    res.json(TTS_SPEAKERS);
   });
 
   app.get(ttsPath, createFixedWindowLimiter(60, 60 * 1000), async (req, res) => {
@@ -654,8 +766,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   });
 
   app.get('/', (req, res) => {
-    const sessionId = req.session?.sessionId;
-    if (req.session?.authenticated === true && typeof sessionId === 'string' && activeSessions.has(sessionId)) {
+    if (hasValidSession(req)) {
       res.send(HTML);
       return;
     }
@@ -692,9 +803,26 @@ async function main(): Promise<void> {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535');
   }
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log('mi-paiai listening on port ' + port);
   });
+
+  let shuttingDown = false;
+  const gracefulShutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}, stopping speakers and shutting down...`);
+    server.close(() => {
+      void (app.shutdownRuntime ? app.shutdownRuntime() : Promise.resolve())
+        .catch((error) => console.error('Shutdown error:', error))
+        .finally(() => process.exit(0));
+    });
+    const forceTimer = setTimeout(() => process.exit(1), 15_000);
+    forceTimer.unref();
+  };
+
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 const entryPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : '';
