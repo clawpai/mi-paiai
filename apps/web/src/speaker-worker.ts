@@ -199,6 +199,9 @@ process.on('message', (message: { type?: string; payload?: WorkerInput }) => {
       input = message.payload;
       send({ type: 'state', speakerId: input.speaker.id, state: 'running' });
       sendLog('system', 'TEST_CWD=' + process.cwd());
+      if (input.ttsCommand) {
+        sendLog('system', 'TEST_TTS_CMD=' + input.ttsCommand.join(','));
+      }
       return;
     }
     void main(message.payload);

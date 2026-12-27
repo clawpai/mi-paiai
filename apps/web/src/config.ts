@@ -28,6 +28,7 @@ export interface SpeakerConfig {
   model: string;
   thinkingLevel: ThinkingLevel;
   voiceControl: boolean;
+  ttsCommand?: [number, number];
 }
 
 export interface WebConfig {
@@ -202,6 +203,9 @@ function readSpeaker(
     model,
     thinkingLevel: readThinkingLevel(source.thinkingLevel ?? legacy.thinkingLevel),
     voiceControl: readBoolean(source.voiceControl, `speakers[${index}].voiceControl`, true),
+    ...(source.ttsCommand !== undefined && source.ttsCommand !== null
+      ? { ttsCommand: readTtsCommand(source.ttsCommand) }
+      : {}),
   };
 }
 

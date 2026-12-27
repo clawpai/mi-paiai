@@ -32,6 +32,13 @@ speakers:
     model: deepseek-chat
     thinkingLevel: low
     voiceControl: true
+    # Optional per-speaker override when multiple speakers have different MIoT models:
+    # ttsCommand: [5, 3] # e.g. XiaoAi Play Enhanced (L05C) / Play (L05B)
+# Global TTS Command [SIID, AIID] (varies by speaker model):
+#   [5, 3] -> Play 增强版 (L05C) / Play (L05B) / 家庭屏 Mini (ASX4B)
+#   [5, 1] -> 小爱音箱 Pro (LX06) / Play 2019 (LX05) / S12 / LX5A / L06A / LX01 / LX04
+#   [7, 3] -> Xiaomi 智能音箱 Pro (OH2P) / AI 二代 (L15A) / Sound Pro (L17A) / X10A / X6A / X08E
+#   [3, 1] -> 小爱音箱 Art (L09A)
 ttsCommand:
   - 5
   - 1

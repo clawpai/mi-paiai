@@ -89,7 +89,11 @@ Voice commands work locally without wake keywords and without calling the LLM:
 ## 6. TTS & Custom `TTS Command`
 
 - **Default**: Native XiaoAI speaker playback.
-- **TTS Command**: Enable if your speaker model stays silent, then enter its `SIID` and `AIID` (commonly `5, 1` or `3, 5`).
+- **TTS Command (Model Presets / Custom `SIID` & `AIID`)**: If a speaker logs `🤖` replies without speaking, enable **TTS Command** and pick a model preset or enter custom `[SIID, AIID]` values. Existing `ttsCommand` values in YAML are always preserved, and each speaker can optionally set its own `ttsCommand` override under **Speakers → Account Settings**.
+  - `[5, 3]`: XiaoAi Play Enhanced (`L05C`), Play (`L05B`), Smart Home Screen Mini (`ASX4B`)
+  - `[5, 1]`: XiaoAi Pro (`LX06`), Play 2019 (`LX05`), `S12`, `LX5A`, `L06A`, `LX01`, `LX04`
+  - `[7, 3]`: Xiaomi Smart Speaker Pro (`OH2P`), AI Gen 2 (`L15A`), Sound Pro (`L17A`), `X10A`, `X6A`, `X08E`
+  - `[3, 1]`: XiaoAi Art (`L09A`)
 - **Volcano Engine TTS**: Enter `App ID`, `Access Token`, voice preset, and LAN-reachable `Public URL`, then click **Preview Voice**.
 
 ---

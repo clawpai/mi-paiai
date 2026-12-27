@@ -28,7 +28,7 @@
 | 🔊 **Enceintes** | Comptes Xiaomi séparés, noms d'appareil (`did`), modèles, niveaux de raisonnement et **redémarrage individuel** |
 | 🤖 **Services IA** | 35+ préréglages ou URL compatible OpenAI, **test de connexion (latence)**, import `/models` et classement vocal |
 | 💬 **Dialogue** | Prompt système (personnalité) et mots-clés de déclenchement (jusqu'à 20) |
-| 🔈 **Synthèse vocale (TTS)** | `TTS Command (SIID/AIID)` personnalisable, Volcano Engine TTS et **aperçu audio dans le navigateur** |
+| 🔈 **Synthèse vocale (TTS)** | Préréglages par modèle & `TTS Command (SIID/AIID)` personnalisable (`L05C=[5,3]`, `LX06=[5,1]`, `OH2P=[7,3]`, surcharge par enceinte), Volcano Engine TTS et **aperçu audio dans le navigateur** |
 | 📜 **Journaux en direct** | Filtre par enceinte/type, défilement automatique intelligent et effacement en un clic |
 
 ---

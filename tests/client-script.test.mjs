@@ -40,5 +40,10 @@ test('serves syntactically valid multi-speaker management JavaScript', async (t)
   assert.match(html, /id="modelMultiMode"/);
   assert.match(html, /mi-paiai\.autoscroll/);
   assert.match(html, /function goToLatest\(\)/);
+  assert.match(html, /id="ttsCommandPreset"/);
+  assert.match(html, /id="ttsCommandSiid"/);
+  assert.match(html, /id="ttsCommandAiid"/);
+  assert.match(html, /L05C/);
+  assert.doesNotMatch(html, /config\.ttsCommand\s*=\s*\[\s*3\s*,\s*5\s*\]/);
   assert.doesNotMatch(html, /beforeunload/);
 });

@@ -2,6 +2,15 @@
 export const APP_VERSION = '0.10.0';
 
 import { PROVIDER_PRESETS, PROVIDER_GROUPS, DEFAULT_PROVIDER_ID } from './providers.js';
+import { TTS_COMMAND_PRESETS } from './tts-presets.js';
+
+const TTS_COMMAND_PRESET_OPTIONS_HTML = TTS_COMMAND_PRESETS.map(
+  (preset) => '<option value="' + preset.id + '">' + preset.label + '</option>',
+).join('');
+
+const TTS_COMMAND_PRESET_LOOKUP_JSON = JSON.stringify(
+  Object.fromEntries(TTS_COMMAND_PRESETS.map((preset) => [preset.id, preset.command])),
+).replace(/</gu, '\\u003c');
 
 // Rendered into the provider dropdown so the list can grow without touching the markup.
 const PROVIDER_OPTIONS_HTML = PROVIDER_GROUPS.map((group) =>
@@ -601,12 +610,24 @@ ${PROVIDER_OPTIONS_HTML}
             </div>
             <div class="field" style="justify-content:center;">
               <label class="switch"><input type="checkbox" id="ttsCommandEnabled" onchange="onTtsCommandChange()"><span class="track"></span>启用 TTS Command</label>
-              <div class="hint">部分机型需要开启后才会播放语音（常见如 5, 1 或 3, 5）</div>
+              <div class="hint">不同小爱机型的 MIoT 朗读指令不同（如 L05C 为 5, 3；LX06 为 5, 1；OH2P 为 7, 3），请按机型选择或自定义</div>
             </div>
           </div>
-          <div id="ttsCommandConfig" class="grid" style="display:none;margin-top:14px;">
-            <div class="field"><label>TTS Command SIID</label><input type="text" id="ttsCommandSiid" inputmode="numeric" placeholder="5"></div>
-            <div class="field"><label>TTS Command AIID</label><input type="text" id="ttsCommandAiid" inputmode="numeric" placeholder="1"></div>
+          <div id="ttsCommandConfig" style="display:none;margin-top:14px;">
+            <div class="grid one" style="margin-bottom:12px;">
+              <div class="field">
+                <label>常见小爱机型预设</label>
+                <select id="ttsCommandPreset" onchange="onTtsCommandPresetChange()">
+                  ${TTS_COMMAND_PRESET_OPTIONS_HTML}
+                  <option value="custom">自定义 SIID / AIID（保留 YAML 现有值或手动填写）</option>
+                </select>
+                <div class="hint">选择机型自动填充下方 SIID / AIID；若已在 YAML 中配置了其他值，加载时会自动保留并在上方显示为自定义。多台不同型号音箱还可在「音箱管理 → 账号设置」中单独覆盖</div>
+              </div>
+            </div>
+            <div class="grid">
+              <div class="field"><label>TTS Command SIID</label><input type="text" id="ttsCommandSiid" inputmode="numeric" placeholder="5" oninput="syncTtsCommandPreset()"></div>
+              <div class="field"><label>TTS Command AIID</label><input type="text" id="ttsCommandAiid" inputmode="numeric" placeholder="1" oninput="syncTtsCommandPreset()"></div>
+            </div>
           </div>
           <div id="ttsVolcanoConfig" style="display:none;margin-top:16px;">
             <div class="grid">
@@ -738,6 +759,7 @@ ${PROVIDER_OPTIONS_HTML}
     }
 
     var aiProviders = ${PROVIDER_LOOKUP_JSON};
+    var ttsCommandPresets = ${TTS_COMMAND_PRESET_LOOKUP_JSON};
     var defaultProviderId = '${DEFAULT_PROVIDER_ID}';
     function onAiProviderChange() {
       var provider = q('aiProvider').value;
@@ -969,6 +991,19 @@ ${PROVIDER_OPTIONS_HTML}
               '<div class="field"><label>PassToken <span class="tag' + (hasToken ? ' saved' : '') + '" style="' + (hasToken ? '' : 'display:none;') + '">已保存</span></label>' +
                 '<textarea data-field="passToken" style="min-height:64px;" placeholder="遇到验证码时填写，建议直接使用 PassToken 登录"></textarea>' +
               '</div>' +
+              '<div class="grid">' +
+                '<div class="field"><label>独立 TTS Command 预设（可选，覆盖全局）</label>' +
+                  '<select data-field="ttsCommandPreset" onchange="onSpeakerTtsPresetChange(this)">' +
+                    '<option value="">继承全局 TTS Command 设置</option>' +
+                    '${TTS_COMMAND_PRESET_OPTIONS_HTML}' +
+                    '<option value="custom">自定义 SIID / AIID</option>' +
+                  '</select>' +
+                '</div>' +
+                '<div class="grid" data-role="speakerTtsInputs" style="display:none;">' +
+                  '<div class="field"><label>SIID</label><input type="text" data-field="ttsCommandSiid" inputmode="numeric" placeholder="5" oninput="syncSpeakerTtsPreset(this)"></div>' +
+                  '<div class="field"><label>AIID</label><input type="text" data-field="ttsCommandAiid" inputmode="numeric" placeholder="3" oninput="syncSpeakerTtsPreset(this)"></div>' +
+                '</div>' +
+              '</div>' +
               '<button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start;" onclick="openModal()">如何获取小米凭证？</button>' +
             '</div>' +
           '</div>' +
@@ -1006,6 +1041,17 @@ ${PROVIDER_OPTIONS_HTML}
         card.querySelector('[data-field="thinkingLevel"]').value = speaker.thinkingLevel || 'default';
         card.querySelector('[data-field="enabled"]').checked = speaker.enabled !== false;
         card.querySelector('[data-field="voiceControl"]').checked = speaker.voiceControl !== false;
+        if (Array.isArray(speaker.ttsCommand) && speaker.ttsCommand.length === 2) {
+          card.querySelector('[data-field="ttsCommandSiid"]').value = String(speaker.ttsCommand[0]);
+          card.querySelector('[data-field="ttsCommandAiid"]').value = String(speaker.ttsCommand[1]);
+          card.querySelector('[data-field="ttsCommandPreset"]').value = findTtsCommandPreset(speaker.ttsCommand[0], speaker.ttsCommand[1]);
+          card.querySelector('[data-role="speakerTtsInputs"]').style.display = '';
+        } else {
+          card.querySelector('[data-field="ttsCommandPreset"]').value = '';
+          card.querySelector('[data-field="ttsCommandSiid"]').value = '';
+          card.querySelector('[data-field="ttsCommandAiid"]').value = '';
+          card.querySelector('[data-role="speakerTtsInputs"]').style.display = 'none';
+        }
         if (speaker.enabled === false) card.classList.add('off');
         if (expanded[id]) card.querySelector('.advanced').classList.add('open');
         bindSpeakerCard(card);
@@ -1066,13 +1112,86 @@ ${PROVIDER_OPTIONS_HTML}
         list.appendChild(empty);
       }
     }
+    function parseTtsCommandPair(siidRaw, aiidRaw, label) {
+      var siidText = String(siidRaw || '').trim();
+      var aiidText = String(aiidRaw || '').trim();
+      if (!/^\\d+$/.test(siidText) || !/^\\d+$/.test(aiidText)) {
+        throw new Error(label + ' 必须填写有效的整数 SIID 和 AIID（例如 L05C 填 5 和 3）');
+      }
+      var siid = Number.parseInt(siidText, 10);
+      var aiid = Number.parseInt(aiidText, 10);
+      if (siid < 0 || siid > 10000 || aiid < 0 || aiid > 10000) {
+        throw new Error(label + ' 的 SIID 和 AIID 必须在 0 到 10000 之间');
+      }
+      return [siid, aiid];
+    }
+    function findTtsCommandPreset(siid, aiid) {
+      var keys = Object.keys(ttsCommandPresets);
+      for (var i = 0; i < keys.length; i += 1) {
+        var pair = ttsCommandPresets[keys[i]];
+        if (pair[0] === siid && pair[1] === aiid) return keys[i];
+      }
+      return 'custom';
+    }
+    function syncTtsCommandPreset() {
+      var siidText = q('ttsCommandSiid').value.trim();
+      var aiidText = q('ttsCommandAiid').value.trim();
+      if (/^\\d+$/.test(siidText) && /^\\d+$/.test(aiidText)) {
+        q('ttsCommandPreset').value = findTtsCommandPreset(Number.parseInt(siidText, 10), Number.parseInt(aiidText, 10));
+      } else {
+        q('ttsCommandPreset').value = 'custom';
+      }
+      markDirty();
+    }
+    function onTtsCommandPresetChange() {
+      var presetId = q('ttsCommandPreset').value;
+      var pair = ttsCommandPresets[presetId];
+      if (pair) {
+        q('ttsCommandSiid').value = String(pair[0]);
+        q('ttsCommandAiid').value = String(pair[1]);
+      }
+      markDirty();
+    }
+    function onSpeakerTtsPresetChange(select) {
+      var card = select.closest('.speaker');
+      var box = card.querySelector('[data-role="speakerTtsInputs"]');
+      var siidInput = card.querySelector('[data-field="ttsCommandSiid"]');
+      var aiidInput = card.querySelector('[data-field="ttsCommandAiid"]');
+      var presetId = select.value;
+      if (!presetId) {
+        box.style.display = 'none';
+        siidInput.value = '';
+        aiidInput.value = '';
+      } else {
+        box.style.display = '';
+        var pair = ttsCommandPresets[presetId];
+        if (pair) {
+          siidInput.value = String(pair[0]);
+          aiidInput.value = String(pair[1]);
+        }
+      }
+      markDirty();
+    }
+    function syncSpeakerTtsPreset(input) {
+      var card = input.closest('.speaker');
+      var siidText = card.querySelector('[data-field="ttsCommandSiid"]').value.trim();
+      var aiidText = card.querySelector('[data-field="ttsCommandAiid"]').value.trim();
+      var select = card.querySelector('[data-field="ttsCommandPreset"]');
+      if (/^\\d+$/.test(siidText) && /^\\d+$/.test(aiidText)) {
+        select.value = findTtsCommandPreset(Number.parseInt(siidText, 10), Number.parseInt(aiidText, 10));
+      } else {
+        select.value = 'custom';
+      }
+      markDirty();
+    }
     function collectConfig() {
       var speakers = [];
       q('speakerList').querySelectorAll('.speaker').forEach(function (card, index) {
         var field = function (name) { return card.querySelector('[data-field="' + name + '"]'); };
-        speakers.push({
+        var speakerName = field('name').value.trim() || ('音箱 ' + (index + 1));
+        var item = {
           id: card.dataset.speakerId || ('speaker-' + (index + 1)),
-          name: field('name').value.trim() || ('音箱 ' + (index + 1)),
+          name: speakerName,
           enabled: field('enabled').checked,
           userId: field('userId').value.trim(),
           password: field('password').value,
@@ -1081,7 +1200,15 @@ ${PROVIDER_OPTIONS_HTML}
           model: field('model').value.trim() || q('model').value.trim(),
           thinkingLevel: field('thinkingLevel').value,
           voiceControl: field('voiceControl').checked
-        });
+        };
+        if (field('ttsCommandPreset').value) {
+          item.ttsCommand = parseTtsCommandPair(
+            field('ttsCommandSiid').value,
+            field('ttsCommandAiid').value,
+            '音箱「' + speakerName + '」独立 TTS Command'
+          );
+        }
+        speakers.push(item);
       });
       var config = {
         provider: q('aiProvider').value,
@@ -1096,9 +1223,11 @@ ${PROVIDER_OPTIONS_HTML}
         speakers: speakers
       };
       if (q('ttsCommandEnabled').checked) {
-        var siid = Number.parseInt(q('ttsCommandSiid').value.trim(), 10);
-        var aiid = Number.parseInt(q('ttsCommandAiid').value.trim(), 10);
-        config.ttsCommand = [Number.isInteger(siid) ? siid : 5, Number.isInteger(aiid) ? aiid : 1];
+        config.ttsCommand = parseTtsCommandPair(
+          q('ttsCommandSiid').value,
+          q('ttsCommandAiid').value,
+          '全局 TTS Command'
+        );
       }
       var ttsProvider = q('ttsProvider').value;
       if (ttsProvider) {
@@ -1155,9 +1284,11 @@ ${PROVIDER_OPTIONS_HTML}
       updateSelectionBar();
       var tts = cfg.tts || {};
       q('ttsProvider').value = tts.provider || '';
-      q('ttsCommandEnabled').checked = Array.isArray(cfg.ttsCommand);
-      q('ttsCommandSiid').value = Array.isArray(cfg.ttsCommand) ? String(cfg.ttsCommand[0]) : '5';
-      q('ttsCommandAiid').value = Array.isArray(cfg.ttsCommand) ? String(cfg.ttsCommand[1]) : '1';
+      var hasTtsCmd = Array.isArray(cfg.ttsCommand) && cfg.ttsCommand.length === 2;
+      q('ttsCommandEnabled').checked = hasTtsCmd;
+      q('ttsCommandSiid').value = hasTtsCmd ? String(cfg.ttsCommand[0]) : '5';
+      q('ttsCommandAiid').value = hasTtsCmd ? String(cfg.ttsCommand[1]) : '1';
+      q('ttsCommandPreset').value = hasTtsCmd ? findTtsCommandPreset(cfg.ttsCommand[0], cfg.ttsCommand[1]) : '5-1';
       if (tts.volcano) {
         q('ttsVolcanoAppId').value = tts.volcano.appId || '';
         q('ttsVolcanoAccessToken').value = '';

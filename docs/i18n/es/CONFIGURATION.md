@@ -28,7 +28,7 @@
 | 🔊 **Altavoces** | Cuentas Xiaomi independientes, nombres de dispositivo (`did`), modelos, niveles de razonamiento y **reinicio individual** |
 | 🤖 **Servicios IA** | 35+ proveedores preconfigurados o URL compatible con OpenAI, **prueba de conexión (latencia)**, importación `/models` y orden por voz |
 | 💬 **Diálogo** | Prompt del sistema (personalidad) y palabras clave de activación (hasta 20) |
-| 🔈 **Síntesis de voz (TTS)** | `TTS Command (SIID/AIID)` personalizable, Volcano Engine TTS y **vista previa de audio en el navegador** |
+| 🔈 **Síntesis de voz (TTS)** | Preajustes por modelo y `TTS Command (SIID/AIID)` personalizable (`L05C=[5,3]`, `LX06=[5,1]`, `OH2P=[7,3]`, sobrescribible por altavoz), Volcano Engine TTS y **vista previa de audio en el navegador** |
 | 📜 **Registros en vivo** | Filtro por altavoz/tipo, desplazamiento automático inteligente y limpieza con un clic |
 
 ---

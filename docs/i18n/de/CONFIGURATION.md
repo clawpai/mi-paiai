@@ -28,7 +28,7 @@
 | 🔊 **Lautsprecher** | Getrennte Xiaomi-Konten, Gerätenamen (`did`), Modelle, Denkmodi & **Einzel-Neustart** |
 | 🤖 **AI-Dienste** | 35+ Presets oder eigene OpenAI-kompatible URL, **Verbindungstest (Latenz)**, `/models`-Import & Sprach-Reihenfolge |
 | 💬 **Chat-Verhalten** | System-Prompt (Persona) und Aktivierungswörter (bis zu 20) |
-| 🔈 **TTS** | Anpassbares `TTS Command (SIID/AIID)`, Volcano Engine TTS & **Audio-Vorschau im Browser** |
+| 🔈 **TTS** | Modell-Presets & anpassbares `TTS Command (SIID/AIID)` (`L05C=[5,3]`, `LX06=[5,1]`, `OH2P=[7,3]`, pro Lautsprecher überschreibbar), Volcano Engine TTS & **Audio-Vorschau im Browser** |
 | 📜 **Live-Logs** | Filter nach Lautsprecher/Typ, intelligentes Auto-Scroll & Ein-Klick-Löschen |
 
 ---

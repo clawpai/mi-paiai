@@ -231,7 +231,7 @@ export class SpeakerManager {
         prompt: config.prompt,
         callAIKeywords: config.callAIKeywords,
         models: config.models,
-        ttsCommand: config.ttsCommand,
+        ttsCommand: speaker.ttsCommand ?? config.ttsCommand,
         tts: config.tts,
         publicURL: config.publicURL,
         ttsSecretPath: this.callbacks.ttsSecretPath,
