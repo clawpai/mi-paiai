@@ -1,5 +1,5 @@
 // mi-paiai web UI templates.
-export const APP_VERSION = '0.10.0';
+export const APP_VERSION = '0.10.1';
 
 import { PROVIDER_PRESETS, PROVIDER_GROUPS, DEFAULT_PROVIDER_ID } from './providers.js';
 import { TTS_COMMAND_PRESETS } from './tts-presets.js';

@@ -8,7 +8,7 @@ const program = new Command();
 program
   .name('mi-paiai')
   .description('mi-paiai - 100% Free & Open Source Multi-Speaker XiaoAI AI Gateway')
-  .version('0.10.0');
+  .version('0.10.1');
 
 program
   .command('start')
